@@ -156,17 +156,26 @@ class _DraftPageState extends State<DraftPage> {
   @override
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('طلب إضافة إعلان')), body: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
     DropdownButtonFormField<String>(value: role, items: ['مالك','سمسار'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(), onChanged: (v) => setState(() => role = v ?? 'مالك'), decoration: const InputDecoration(labelText: 'نوع المعلن')),
-    for (final label in ['الاسم بالكامل','رقم الهاتف','عنوان الإعلان','المنطقة','السعر الشهري']) Padding(padding: const EdgeInsets.only(top: 12), child: TextFormField(decoration: InputDecoration(labelText: label), keyboardType: label == 'السعر الشهري' ? TextInputType.number : label == 'رقم الهاتف' ? TextInputType.phone : TextInputType.text, validator: (v) => v == null || v.trim().isEmpty || (label == 'رقم الهاتف' && !RegExp(r'^01[0125][0-9]{8} == 'السعر الشهري' && (int.tryParse(v.trim()) ?? 0) <= 0) ? 'أدخل قيمة صحيحة' : null)),
+    for (final label in ['الاسم بالكامل','رقم الهاتف','عنوان الإعلان','المنطقة','السعر الشهري'])
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: TextFormField(
+          decoration: InputDecoration(labelText: label),
+          keyboardType: label == 'السعر الشهري' ? TextInputType.number : label == 'رقم الهاتف' ? TextInputType.phone : TextInputType.text,
+          validator: (value) {
+            final v = value?.trim() ?? '';
+            if (v.isEmpty) return 'هذا الحقل مطلوب';
+            if (label == 'رقم الهاتف' && !RegExp(r'^01[0125][0-9]{8}$').hasMatch(v)) return 'أدخل رقم هاتف صحيح';
+            if (label == 'السعر الشهري' && (int.tryParse(v) ?? 0) <= 0) return 'أدخل سعرًا صحيحًا';
+            return null;
+          },
+        ),
+      ),
     const SizedBox(height: 20),
     const Text('التحقق من الهوية — الصور تبقى على جهازك حتى تفعيل قناة رفع آمنة.'),
     OutlinedButton.icon(onPressed: () => pick(true), icon: const Icon(Icons.badge_outlined), label: Text(front == null ? 'اختيار وجه البطاقة' : 'تم اختيار وجه البطاقة')),
     OutlinedButton.icon(onPressed: () => pick(false), icon: const Icon(Icons.badge_outlined), label: Text(back == null ? 'اختيار ظهر البطاقة' : 'تم اختيار ظهر البطاقة')),
     FilledButton(onPressed: null, child: const Text('الإرسال غير متاح حتى تفعيل التحقق الآمن')),
     TextButton(onPressed: () { if (form.currentState!.validate()) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(front == null || back == null ? 'اختر صور البطاقة' : 'البيانات جاهزة للمعاينة فقط'))); }, child: const Text('التحقق من الحقول')),
-  ])));
-}
-).hasMatch(v.trim())) || (label == 'السعر الشهري' && (int.tryParse(v.trim()) ?? 0) <= 0) ? 'أدخل قيمة صحيحة' : null)),
-    const SizedBox(height: 20),
-    FilledButton(onPressed: () { if (form.currentState!.validate()) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم التحقق من الحقول فقط؛ لم يتم حفظ أو نشر الإعلان'))); }, child: const Text('معاينة البيانات')),
   ])));
 }
