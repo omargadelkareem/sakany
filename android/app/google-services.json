@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "425987256826",
+    "project_id": "sakany-2341e",
+    "storage_bucket": "sakany-2341e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:425987256826:android:22d7e902c4a1775b333443",
+        "android_client_info": {
+          "package_name": "com.sakany.sakany"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyABnlizZheztbqdVsLUx7uAACLs_imuccE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
