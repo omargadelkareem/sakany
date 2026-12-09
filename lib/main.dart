@@ -11,6 +11,6 @@ class SakanyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => FavoritesCubit(),
-    child: MaterialApp(debugShowCheckedModeBanner: false, title: 'سكني', theme: sakanyTheme(), locale: const Locale('ar'), supportedLocales: const [Locale('ar')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: const SplashPage()),
+    child: MaterialApp(debugShowCheckedModeBanner: false, scrollBehavior: const MaterialScrollBehavior().copyWith(physics: const BouncingScrollPhysics()), title: 'سكني', theme: sakanyTheme(), locale: const Locale('ar'), supportedLocales: const [Locale('ar')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: const SplashPage()),
   );
 }
