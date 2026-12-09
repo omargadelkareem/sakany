@@ -1,7 +1,4 @@
 # Sakany | سكني
-Arabic housing marketplace for Qena. Flutter mobile app for seekers, owners and brokers; React admin and Firebase planned.
+Flutter UI prototype. Fictional listings, in-memory favorites, draft validation only.
 
-## Local preview
-Flutter 3.32 or newer recommended. Run `flutter create --platforms=android,ios --org com.sakany .` once to generate native scaffolding (preserve tracked source files), then `flutter pub get` and `flutter run`.
-
-Prototype uses fictional local listings. No live authentication, payments or database yet.
+Run `flutter create --platforms=android,ios --org com.sakany .` to generate native scaffolding, then `flutter pub get` and `flutter run`. Restore tracked files if the generator changes them. Firebase and React admin are not implemented yet.
