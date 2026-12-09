@@ -16,7 +16,7 @@ class _HomePageState extends State<HomePage> {
   void openAll(String title, List<Listing> items) => Navigator.push(context, MaterialPageRoute(builder: (_) => AllListingsPage(title: title, items: items)));
   @override
   Widget build(BuildContext context) {
-    final saved = context.watch<FavoritesCubit>().state;
+    final saved = tab == 3 ? context.watch<FavoritesCubit>().state : const <String>{};
     final latest = demoListings.reversed.toList();
     final featured = latest.where((e) => e.featured).toList();
     final results = latest.where((e) => '${e.title} ${e.area} ${e.audience} ${e.type}'.contains(query)).toList();
@@ -25,7 +25,7 @@ class _HomePageState extends State<HomePage> {
       body: SafeArea(child: tab == 2 ? const PublisherPage() : tab == 4 ? const Center(child: Text('حسابي — وضع التصفح التجريبي')) : tab == 3 ? ListingGrid(items: latest.where((e) => saved.contains(e.id)).toList()) : tab == 1 ? Column(children: [
         Padding(padding: const EdgeInsets.all(16), child: TextFormField(initialValue: query, onChanged: (v) => setState(() => query = v.trim()), decoration: const InputDecoration(hintText: 'ابحث عن سكن', prefixIcon: Icon(Icons.search)))),
         Expanded(child: ListingGrid(items: results)),
-      ]) : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      ]) : ListView(physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()), padding: const EdgeInsets.only(bottom: 24), children: [
         Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('أهلاً بيك في سكني', style: TextStyle(color: petrol, fontSize: 14)),
           const Text('مكانك الجديد مستنيك', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
@@ -57,7 +57,7 @@ class ListingSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 18), child: Column(children: [
     Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Row(children: [if (featured) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Icon(Icons.star_rounded, color: Color(0xffb88736))), Expanded(child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))), TextButton(onPressed: onAll, child: const Text('عرض الكل', style: TextStyle(color: burgundy)))])),
-    SizedBox(height: featured ? 280 : 246, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 18), itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: featured ? 300 : 218, child: CompactListingCard(listing: items[i], featured: featured)))),
+    SizedBox(height: featured ? 280 : 246, child: ListView.separated(physics: const BouncingScrollPhysics(), scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 18), itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: featured ? 300 : 218, child: CompactListingCard(listing: items[i], featured: featured)))),
   ]));
 }
 class AllListingsPage extends StatelessWidget {
@@ -71,7 +71,7 @@ class ListingGrid extends StatelessWidget {
   final List<Listing> items;
   const ListingGrid({super.key, required this.items});
   @override
-  Widget build(BuildContext context) => items.isEmpty ? const Center(child: Text('لا توجد إعلانات')) : GridView.builder(padding: const EdgeInsets.all(14), gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisExtent: 250, crossAxisSpacing: 10, mainAxisSpacing: 12), itemCount: items.length, itemBuilder: (_, i) => CompactListingCard(listing: items[i]));
+  Widget build(BuildContext context) => items.isEmpty ? const Center(child: Text('لا توجد إعلانات')) : GridView.builder(physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()), padding: const EdgeInsets.all(14), gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisExtent: 250, crossAxisSpacing: 10, mainAxisSpacing: 12), itemCount: items.length, itemBuilder: (_, i) => CompactListingCard(listing: items[i]));
 }
 class CompactListingCard extends StatelessWidget {
   final Listing listing;
@@ -79,10 +79,10 @@ class CompactListingCard extends StatelessWidget {
   const CompactListingCard({super.key, required this.listing, this.featured = false});
   @override
   Widget build(BuildContext context) {
-    final saved = context.watch<FavoritesCubit>().state.contains(listing.id);
+    final saved = context.select((FavoritesCubit cubit) => cubit.state.contains(listing.id));
     return Material(color: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xffe9e3e5))), clipBehavior: Clip.antiAlias, child: InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DetailsPage(listing: listing))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(child: Stack(fit: StackFit.expand, children: [
-        Image.network(listing.imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: soft, child: Center(child: Icon(Icons.bed_outlined, size: 54, color: petrol)))),
+        Image.network(listing.imageUrl, fit: BoxFit.cover, cacheWidth: 800, gaplessPlayback: true, frameBuilder: (context, child, frame, synchronous) => synchronous ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 220), child: child), errorBuilder: (_, __, ___) => const ColoredBox(color: soft, child: Center(child: Icon(Icons.bed_outlined, size: 54, color: petrol)))),
         PositionedDirectional(top: 8, end: 8, child: Material(color: Colors.white, shape: const CircleBorder(), child: IconButton(visualDensity: VisualDensity.compact, onPressed: () => context.read<FavoritesCubit>().toggle(listing.id), icon: Icon(saved ? Icons.favorite : Icons.favorite_border, color: burgundy)))),
         if (featured) PositionedDirectional(top: 12, start: 10, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: burgundy, borderRadius: BorderRadius.circular(8)), child: const Text('مميز', style: TextStyle(color: Colors.white)))),
       ])),
