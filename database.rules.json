@@ -1,0 +1,10 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "publicProperties": {
+      ".read": true,
+      ".write": false
+    }
+  }
+}

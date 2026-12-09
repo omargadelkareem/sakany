@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../listings/data/listing_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/app_theme.dart';
 import '../listings/domain/listing.dart';
@@ -10,6 +12,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 class _HomePageState extends State<HomePage> {
+  late final Stream<List<Listing>> listings = ListingRepository().watch();
   int tab = 0;
   String query = '';
   final categories = ['طلاب','طالبات','موظفين','موظفات'];
@@ -17,12 +20,13 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final saved = tab == 3 ? context.watch<FavoritesCubit>().state : const <String>{};
-    final latest = demoListings.reversed.toList();
+    return StreamBuilder<List<Listing>>(stream: listings, builder: (context, snapshot) {
+    final latest = snapshot.data ?? const <Listing>[];
     final featured = latest.where((e) => e.featured).toList();
     final results = latest.where((e) => '${e.title} ${e.area} ${e.audience} ${e.type}'.contains(query)).toList();
     return Scaffold(
       appBar: AppBar(toolbarHeight: 72, title: const Row(children: [Icon(Icons.home_work_rounded, size: 32), SizedBox(width: 8), Text('سكني', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w700))]), actions: [const Row(children: [Icon(Icons.location_on_outlined, size: 19), Text('قنا')]), IconButton(icon: const Icon(Icons.notifications_none_rounded), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('الإشعارات')), body: const Center(child: Text('لا توجد إشعارات حاليًا'))))))]),
-      body: SafeArea(child: tab == 2 ? const PublisherPage() : tab == 4 ? const Center(child: Text('حسابي — وضع التصفح التجريبي')) : tab == 3 ? ListingGrid(items: latest.where((e) => saved.contains(e.id)).toList()) : tab == 1 ? Column(children: [
+      body: SafeArea(child: (tab == 0 || tab == 1 || tab == 3) && snapshot.hasError ? const Center(child: Text('تعذر تحميل العقارات. تحقق من إعداد قاعدة البيانات والاتصال.')) : (tab == 0 || tab == 1 || tab == 3) && !snapshot.hasData ? const Center(child: CircularProgressIndicator()) : tab == 2 ? const PublisherPage() : tab == 4 ? const Center(child: Text('أنت تتصفح كزائر')) : tab == 3 ? ListingGrid(items: latest.where((e) => saved.contains(e.id)).toList()) : tab == 1 ? Column(children: [
         Padding(padding: const EdgeInsets.all(16), child: TextFormField(initialValue: query, onChanged: (v) => setState(() => query = v.trim()), decoration: const InputDecoration(hintText: 'ابحث عن سكن', prefixIcon: Icon(Icons.search)))),
         Expanded(child: ListingGrid(items: results)),
       ]) : ListView(physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()), padding: const EdgeInsets.only(bottom: 24), children: [
@@ -32,7 +36,7 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 14),
           InkWell(borderRadius: BorderRadius.circular(16), onTap: () => setState(() => tab = 1), child: Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(16)), child: const Row(children: [Icon(Icons.search, color: burgundy), SizedBox(width: 10), Expanded(child: Text('ابحث عن منطقة أو سكن')), Icon(Icons.tune, color: petrol)]))),
           const SizedBox(height: 14),
-          const Text('إعلانات تجريبية للمعاينة', style: TextStyle(color: Colors.grey, fontSize: 12)),
+          if (latest.isEmpty) const Text('لا توجد إعلانات منشورة حتى الآن'),
         ])),
         ListingSection(title: 'إعلانات مميزة', items: featured, featured: true, onAll: () => openAll('إعلانات مميزة', featured)),
         ListingSection(title: 'أحدث الإعلانات', items: latest, onAll: () => openAll('كل الإعلانات', latest)),
@@ -41,11 +45,12 @@ class _HomePageState extends State<HomePage> {
       bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i), destinations: const [
         NavigationDestination(icon: Icon(Icons.home_outlined), label: 'الرئيسية'),
         NavigationDestination(icon: Icon(Icons.search), label: 'البحث'),
-        NavigationDestination(icon: Icon(Icons.add_circle, color: burgundy), label: 'أضف عقارك'),
+        NavigationDestination(icon: Icon(Icons.add_circle, color: Colors.white), label: 'أضف عقارك'),
         NavigationDestination(icon: Icon(Icons.favorite_border), label: 'المفضلة'),
         NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
       ]),
     );
+    });
   }
 }
 class ListingSection extends StatelessWidget {
@@ -57,7 +62,7 @@ class ListingSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 18), child: Column(children: [
     Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Row(children: [if (featured) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Icon(Icons.star_rounded, color: Color(0xffb88736))), Expanded(child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))), TextButton(onPressed: onAll, child: const Text('عرض الكل', style: TextStyle(color: burgundy)))])),
-    SizedBox(height: featured ? 280 : 246, child: ListView.separated(physics: const BouncingScrollPhysics(), scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 18), itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: featured ? 300 : 218, child: CompactListingCard(listing: items[i], featured: featured)))),
+    if (items.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('لا توجد إعلانات في هذا القسم')) else SizedBox(height: featured ? 280 : 246, child: ListView.separated(physics: const BouncingScrollPhysics(), scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 18), itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: featured ? 300 : 218, child: CompactListingCard(listing: items[i], featured: featured)))),
   ]));
 }
 class AllListingsPage extends StatelessWidget {
@@ -105,7 +110,7 @@ class DetailsPage extends StatelessWidget {
     const Text('تفاصيل السكن', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
     ListTile(leading: const Icon(Icons.people_outline), title: Text('مناسب لـ ${listing.audience}')),
     ListTile(leading: const Icon(Icons.bed_outlined), title: Text('عدد الأسرة: ${listing.beds}')),
-    const Text('إعلان تجريبي — التواصل غير متاح حتى الربط الحقيقي.'),
+    const Text('التواصل غير متاح حتى تفعيل بيانات المعلن المعتمد.'),
     const SizedBox(height: 16),
     const Row(children: [Expanded(child: OutlinedButton(onPressed: null, child: Text('اتصال'))), SizedBox(width: 12), Expanded(child: FilledButton(onPressed: null, child: Text('واتساب')))]),
   ]));
@@ -142,10 +147,25 @@ class DraftPage extends StatefulWidget {
 class _DraftPageState extends State<DraftPage> {
   final form = GlobalKey<FormState>();
   String role = 'مالك';
+  XFile? front, back;
+  Future<void> pick(bool isFront) async {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+    if (!mounted || file == null) return;
+    setState(() { if (isFront) { front = file; } else { back = file; } });
+  }
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('إضافة إعلان تجريبي')), body: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('طلب إضافة إعلان')), body: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
     DropdownButtonFormField<String>(value: role, items: ['مالك','سمسار'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(), onChanged: (v) => setState(() => role = v ?? 'مالك'), decoration: const InputDecoration(labelText: 'نوع المعلن')),
-    for (final label in ['عنوان الإعلان','المنطقة','السعر الشهري']) Padding(padding: const EdgeInsets.only(top: 12), child: TextFormField(decoration: InputDecoration(labelText: label), keyboardType: label == 'السعر الشهري' ? TextInputType.number : TextInputType.text, validator: (v) => v == null || v.trim().isEmpty || (label == 'السعر الشهري' && (int.tryParse(v.trim()) ?? 0) <= 0) ? 'أدخل قيمة صحيحة' : null)),
+    for (final label in ['الاسم بالكامل','رقم الهاتف','عنوان الإعلان','المنطقة','السعر الشهري']) Padding(padding: const EdgeInsets.only(top: 12), child: TextFormField(decoration: InputDecoration(labelText: label), keyboardType: label == 'السعر الشهري' ? TextInputType.number : label == 'رقم الهاتف' ? TextInputType.phone : TextInputType.text, validator: (v) => v == null || v.trim().isEmpty || (label == 'رقم الهاتف' && !RegExp(r'^01[0125][0-9]{8} == 'السعر الشهري' && (int.tryParse(v.trim()) ?? 0) <= 0) ? 'أدخل قيمة صحيحة' : null)),
+    const SizedBox(height: 20),
+    const Text('التحقق من الهوية — الصور تبقى على جهازك حتى تفعيل قناة رفع آمنة.'),
+    OutlinedButton.icon(onPressed: () => pick(true), icon: const Icon(Icons.badge_outlined), label: Text(front == null ? 'اختيار وجه البطاقة' : 'تم اختيار وجه البطاقة')),
+    OutlinedButton.icon(onPressed: () => pick(false), icon: const Icon(Icons.badge_outlined), label: Text(back == null ? 'اختيار ظهر البطاقة' : 'تم اختيار ظهر البطاقة')),
+    FilledButton(onPressed: null, child: const Text('الإرسال غير متاح حتى تفعيل التحقق الآمن')),
+    TextButton(onPressed: () { if (form.currentState!.validate()) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(front == null || back == null ? 'اختر صور البطاقة' : 'البيانات جاهزة للمعاينة فقط'))); }, child: const Text('التحقق من الحقول')),
+  ])));
+}
+).hasMatch(v.trim())) || (label == 'السعر الشهري' && (int.tryParse(v.trim()) ?? 0) <= 0) ? 'أدخل قيمة صحيحة' : null)),
     const SizedBox(height: 20),
     FilledButton(onPressed: () { if (form.currentState!.validate()) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم التحقق من الحقول فقط؛ لم يتم حفظ أو نشر الإعلان'))); }, child: const Text('معاينة البيانات')),
   ])));
