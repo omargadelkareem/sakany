@@ -1,3 +1,5 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../listings/data/listing_repository.dart';
@@ -148,6 +150,29 @@ class _DraftPageState extends State<DraftPage> {
   final form = GlobalKey<FormState>();
   String role = 'مالك';
   XFile? front, back;
+  final values = <String, String>{};
+  String audience = 'طلاب', type = 'غرفة مشتركة';
+  bool sending = false;
+  Future<void> submit() async {
+    if (sending || !form.currentState!.validate()) return;
+    form.currentState!.save();
+    setState(() => sending = true);
+    try {
+      final db = FirebaseDatabase.instanceFor(app: Firebase.app(), databaseURL: 'https://sakany-2341e-default-rtdb.firebaseio.com/');
+      await db.ref('pendingProperties').push().set({
+        'title': values['عنوان الإعلان'], 'area': values['المنطقة'],
+        'price': int.parse(values['السعر الشهري']!), 'beds': int.parse(values['عدد الأسرة']!),
+        'audience': audience, 'type': type, 'publisherName': values['الاسم بالكامل'],
+        'phone': values['رقم الهاتف'], 'role': role, 'status': 'pending',
+        'createdAt': ServerValue.timestamp,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال الإعلان للمراجعة. الهوية لم تُرفع بعد.')));
+      Navigator.pop(context);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال الإعلان. تحقق من الاتصال وقواعد قاعدة البيانات.')));
+    } finally { if (mounted) setState(() => sending = false); }
+  }
   Future<void> pick(bool isFront) async {
     final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
     if (!mounted || file == null) return;
@@ -156,26 +181,29 @@ class _DraftPageState extends State<DraftPage> {
   @override
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('طلب إضافة إعلان')), body: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
     DropdownButtonFormField<String>(value: role, items: ['مالك','سمسار'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(), onChanged: (v) => setState(() => role = v ?? 'مالك'), decoration: const InputDecoration(labelText: 'نوع المعلن')),
-    for (final label in ['الاسم بالكامل','رقم الهاتف','عنوان الإعلان','المنطقة','السعر الشهري'])
+    for (final label in ['الاسم بالكامل','رقم الهاتف','عنوان الإعلان','المنطقة','السعر الشهري','عدد الأسرة'])
       Padding(
         padding: const EdgeInsets.only(top: 12),
         child: TextFormField(
           decoration: InputDecoration(labelText: label),
-          keyboardType: label == 'السعر الشهري' ? TextInputType.number : label == 'رقم الهاتف' ? TextInputType.phone : TextInputType.text,
+          onSaved: (v) => values[label] = v!.trim(),
+          keyboardType: (label == 'السعر الشهري' || label == 'عدد الأسرة') ? TextInputType.number : label == 'رقم الهاتف' ? TextInputType.phone : TextInputType.text,
           validator: (value) {
             final v = value?.trim() ?? '';
             if (v.isEmpty) return 'هذا الحقل مطلوب';
             if (label == 'رقم الهاتف' && !RegExp(r'^01[0125][0-9]{8}$').hasMatch(v)) return 'أدخل رقم هاتف صحيح';
-            if (label == 'السعر الشهري' && (int.tryParse(v) ?? 0) <= 0) return 'أدخل سعرًا صحيحًا';
+            if ((label == 'السعر الشهري' || label == 'عدد الأسرة') && (int.tryParse(v) ?? 0) <= 0) return 'أدخل رقمًا صحيحًا';
             return null;
           },
         ),
       ),
     const SizedBox(height: 20),
-    const Text('التحقق من الهوية — الصور تبقى على جهازك حتى تفعيل قناة رفع آمنة.'),
+    DropdownButtonFormField<String>(value: audience, decoration: const InputDecoration(labelText: 'الفئة'), items: ['طلاب','طالبات','موظفين','موظفات'].map((e) => DropdownMenuItem(value:e, child:Text(e))).toList(), onChanged: (v) => setState(() => audience = v!)),
+    const SizedBox(height: 12),
+    DropdownButtonFormField<String>(value: type, decoration: const InputDecoration(labelText: 'نوع السكن'), items: ['غرفة مشتركة','غرفة خاصة','شقة كاملة','استوديو'].map((e) => DropdownMenuItem(value:e, child:Text(e))).toList(), onChanged: (v) => setState(() => type = v!)),
+    const Text('سيتم إرسال بيانات الإعلان ورقم التواصل للمراجعة. صور الهوية لا تُرسل في هذه النسخة.'),
     OutlinedButton.icon(onPressed: () => pick(true), icon: const Icon(Icons.badge_outlined), label: Text(front == null ? 'اختيار وجه البطاقة' : 'تم اختيار وجه البطاقة')),
     OutlinedButton.icon(onPressed: () => pick(false), icon: const Icon(Icons.badge_outlined), label: Text(back == null ? 'اختيار ظهر البطاقة' : 'تم اختيار ظهر البطاقة')),
-    FilledButton(onPressed: null, child: const Text('الإرسال غير متاح حتى تفعيل التحقق الآمن')),
-    TextButton(onPressed: () { if (form.currentState!.validate()) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(front == null || back == null ? 'اختر صور البطاقة' : 'البيانات جاهزة للمعاينة فقط'))); }, child: const Text('التحقق من الحقول')),
+    FilledButton(onPressed: sending ? null : submit, child: Text(sending ? 'جاري الإرسال...' : 'إرسال الإعلان للمراجعة')),
   ])));
 }

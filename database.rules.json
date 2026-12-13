@@ -5,6 +5,48 @@
     "publicProperties": {
       ".read": true,
       ".write": false
+    },
+    "pendingProperties": {
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['title','area','price','beds','audience','type','publisherName','phone','role','status','createdAt'])",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "area": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "publisherName": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().matches(/^01[0125][0-9]{8}$/)"
+        },
+        "price": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000000"
+        },
+        "beds": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 100"
+        },
+        "audience": {
+          ".validate": "newData.val() == 'طلاب' || newData.val() == 'طالبات' || newData.val() == 'موظفين' || newData.val() == 'موظفات'"
+        },
+        "type": {
+          ".validate": "newData.val() == 'غرفة مشتركة' || newData.val() == 'غرفة خاصة' || newData.val() == 'شقة كاملة' || newData.val() == 'استوديو'"
+        },
+        "role": {
+          ".validate": "newData.val() == 'مالك' || newData.val() == 'سمسار'"
+        },
+        "status": {
+          ".validate": "newData.val() == 'pending'"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
