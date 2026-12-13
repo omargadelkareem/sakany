@@ -59,7 +59,7 @@ class _DraftPageState extends State<DraftPage> {
     setState(() => busy = true);
     try {
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null || !user.emailVerified) { message('سجل الدخول وأكد بريدك الإلكتروني أولاً'); return; }
+      if (user == null) { message('سجل الدخول أولاً'); return; }
       final db = FirebaseDatabase.instanceFor(app: Firebase.app(), databaseURL: 'https://sakany-2341e-default-rtdb.firebaseio.com/');
       final user = FirebaseAuth.instance.currentUser;
       if (user == null || !user.emailVerified) { message('سجل الدخول بحساب معلن مؤكد أولاً'); return; }

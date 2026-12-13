@@ -1,3 +1,4 @@
+import 'package:get_storage/get_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -11,20 +12,23 @@ class AdvertiserPage extends StatefulWidget {
   State<AdvertiserPage> createState() => _AdvertiserPageState();
 }
 class _AdvertiserPageState extends State<AdvertiserPage> {
-  final email = TextEditingController(), password = TextEditingController();
+  final phone = TextEditingController(), password = TextEditingController(), name = TextEditingController();
+  String role = 'مالك';
+  final storage = GetStorage();
+  String get loginId => '${phone.text.trim()}@accounts.sakany.invalid';
   final auth = FirebaseAuth.instance;
   bool busy = false, register = false;
   String error = '';
   @override
-  void dispose() { email.dispose(); password.dispose(); super.dispose(); }
+  void dispose() { phone.dispose(); name.dispose(); password.dispose(); super.dispose(); }
   Future<void> action(Future<void> Function() work) async {
     if (busy) return;
     setState(() { busy = true; error = ''; });
     try { await work(); }
     on FirebaseAuthException catch (e) {
       if (mounted) setState(() => error = switch(e.code) {
-        'invalid-email' => 'البريد الإلكتروني غير صحيح',
-        'email-already-in-use' => 'البريد مسجل بالفعل',
+        'invalid-email' => 'رقم الهاتف غير صحيح',
+        'email-already-in-use' => 'رقم الهاتف مسجل بالفعل',
         'weak-password' => 'اختر كلمة مرور أقوى',
         'too-many-requests' => 'حاول مرة أخرى لاحقًا',
         _ => 'تعذر إتمام العملية. تحقق من البيانات وحاول مرة أخرى',
@@ -45,35 +49,36 @@ class _AdvertiserPageState extends State<AdvertiserPage> {
         const SizedBox(height: 20),
         if (error.isNotEmpty) Text(error, style: const TextStyle(color: Colors.red)),
         if (user == null) ...[
-          TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'البريد الإلكتروني')),
+          if (register) ...[
+          TextField(controller: name, maxLength: 150, decoration: const InputDecoration(labelText: 'الاسم بالكامل')),
+          DropdownButtonFormField<String>(value: role, items: const [DropdownMenuItem(value: 'مالك', child: Text('مالك عقار')), DropdownMenuItem(value: 'سمسار', child: Text('سمسار'))], onChanged: (v) { if (v != null) setState(() => role = v); }, decoration: const InputDecoration(labelText: 'صفة المعلن')),
+          ],
+          TextField(controller: phone, keyboardType: TextInputType.phone, maxLength: 11, decoration: const InputDecoration(labelText: 'رقم الهاتف')),
           const SizedBox(height: 12),
           TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة المرور')),
           const SizedBox(height: 16),
           FilledButton(onPressed: busy ? null : () => action(() async {
-            if (register) {
-              final result = await auth.createUserWithEmailAndPassword(email: email.text.trim(), password: password.text);
-              await result.user!.sendEmailVerification();
-              notice('تم إرسال رابط تأكيد البريد الإلكتروني');
-            } else {
-              await auth.signInWithEmailAndPassword(email: email.text.trim(), password: password.text);
+            if (!RegExp(r'^01[0125][0-9]{8}$').hasMatch(phone.text.trim()) || password.text.length < 6 || (register && name.text.trim().isEmpty)) {
+              notice('أدخل البيانات المطلوبة ورقم هاتف صحيح وكلمة مرور من 6 أحرف على الأقل');
+              return;
             }
+            if (register) {
+              final result = await auth.createUserWithEmailAndPassword(email: loginId, password: password.text);
+              await FirebaseDatabase.instanceFor(app: Firebase.app(), databaseURL: 'https://sakany-2341e-default-rtdb.firebaseio.com/').ref('advertisers/${result.user!.uid}').set({'name': name.text.trim(), 'phone': phone.text.trim(), 'role': role});
+            } else {
+              await auth.signInWithEmailAndPassword(email: loginId, password: password.text);
+            }
+            await storage.write('advertiserPhone', phone.text.trim());
             password.clear();
           }), child: Text(busy ? 'جاري التنفيذ...' : register ? 'إنشاء حساب' : 'تسجيل الدخول')),
           TextButton(onPressed: busy ? null : () => setState(() { register = !register; error = ''; }), child: Text(register ? 'لدي حساب بالفعل' : 'إنشاء حساب جديد')),
-          TextButton(onPressed: busy ? null : () => action(() async { await auth.sendPasswordResetEmail(email: email.text.trim()); notice('إذا كان البريد مسجلاً ستصلك رسالة لاستعادة كلمة المرور'); }), child: const Text('نسيت كلمة المرور؟')),
         ] else ...[
-          Text(user.email ?? '', textAlign: TextAlign.center),
-          if (!user.emailVerified) ...[
-            const Padding(padding: EdgeInsets.all(16), child: Text('أكد بريدك الإلكتروني لتتمكن من نشر العقارات.')),
-            FilledButton(onPressed: busy ? null : () => action(() async { await user.reload(); await auth.currentUser?.getIdToken(true); if (mounted) setState(() {}); }), child: const Text('تم تأكيد البريد')),
-            TextButton(onPressed: busy ? null : () => action(() async { await user.sendEmailVerification(); notice('تم إرسال رابط التأكيد'); }), child: const Text('إعادة إرسال الرابط')),
-          ] else ...[
+          Text(user.email?.split('@').first ?? '', textAlign: TextAlign.center),
             FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DraftPage())), icon: const Icon(Icons.add), label: const Text('إضافة إعلان جديد')),
             const SizedBox(height: 20),
             _OwnListings(uid: user.uid, path: 'pendingProperties', title: 'قيد المراجعة'),
             _OwnListings(uid: user.uid, path: 'reviewedProperties', title: 'الإعلانات التي تمت مراجعتها'),
-          ],
-          OutlinedButton(onPressed: busy ? null : () => action(auth.signOut), child: const Text('تسجيل الخروج')),
+          OutlinedButton(onPressed: busy ? null : () => action(() async { await auth.signOut(); await storage.remove('advertiserPhone'); }), child: const Text('تسجيل الخروج')),
         ],
       ]);
     },
