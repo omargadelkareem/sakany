@@ -1,6 +1,6 @@
+import 'publisher_account.dart';
 import 'booking_page.dart' show ContactBooking;
 import 'dart:convert';
-import 'publisher_form.dart' show DraftPage;
 import 'package:flutter/material.dart';
 import '../listings/data/listing_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -139,7 +139,7 @@ class PublisherPage extends StatelessWidget {
     const ListTile(leading: Icon(Icons.bolt), title: Text('وصول للطلاب والموظفين')),
     const ListTile(leading: Icon(Icons.bar_chart), title: Text('زيادة فرص التأجير')),
     const ListTile(leading: Icon(Icons.shield_outlined), title: Text('إدارة إعلاناتك')),
-    FilledButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DraftPage())), child: const Text('إضافة إعلان جديد')),
+    FilledButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PublisherAccountPage())), child: const Text('إضافة إعلان جديد')),
   ]);
 }
 
@@ -196,6 +196,8 @@ class AccountPage extends StatelessWidget {
             Text('تتصفح التطبيق كزائر', style: TextStyle(color: Colors.white70)),
           ])),
         ])),
+        const SizedBox(height: 24),
+        FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PublisherAccountPage())), icon: const Icon(Icons.business_center_outlined), label: const Text('حساب المعلن وإدارة العقارات')),
         const SizedBox(height: 24),
         const Text('عن سكني', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
