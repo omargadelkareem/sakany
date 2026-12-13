@@ -4,7 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'booking_page.dart';
 
-const Color burgundy = Color(0xff800020);
+const Color _communityBurgundy = Color(0xff800020);
 
 class CommunityPage extends StatefulWidget {
   const CommunityPage({super.key});
@@ -67,101 +67,17 @@ class _CommunityPageState extends State<CommunityPage> {
     return CircleAvatar(
         radius: radius,
         backgroundColor: const Color(0xffede2e6),
-        foregroundColor: burgundy,
+        foregroundColor: _communityBurgundy,
         child: Text(n.isEmpty ? '؟' : n.characters.first));
   }
 
   void comments(String id) {
-    showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: .75,
-            minChildSize: .4,
-            maxChildSize: .95,
-            builder: (ctx, controller) => Column(children: [
-                  const Text('التعليقات',
-                      style:
-                          TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                  Expanded(
-                      child: StreamBuilder<DatabaseEvent>(
-                          stream: sakanyDb
-                              .ref('communityComments/$id')
-                              .limitToLast(100)
-                              .onValue,
-                          builder: (_, s) {
-                            if (s.hasError) {
-                              return const Center(
-                                  child: Text('تعذر تحميل التعليقات'));
-                            }
-                            if (!s.hasData) {
-                              return const Center(
-                                  child: CircularProgressIndicator());
-                            }
-                            final items = s.data!.snapshot.children
-                                .where((x) => x.value is Map)
-                                .toList();
-                            return ListView.builder(
-                                controller: controller,
-                                itemCount: items.length,
-                                itemBuilder: (_, i) {
-                                  final p = items[i].value as Map;
-                                  return Padding(
-                                      padding: const EdgeInsets.all(12),
-                                      child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            avatar(p, radius: 18),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                                child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                  Container(
-                                                      width: double.infinity,
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                              12),
-                                                      decoration: BoxDecoration(
-                                                          color: const Color(
-                                                              0xfff5f5f5),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      16)),
-                                                      child: Column(
-                                                          crossAxisAlignment:
-                                                              CrossAxisAlignment
-                                                                  .start,
-                                                          children: [
-                                                            Text('${p['name']}',
-                                                                style: const TextStyle(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .bold)),
-                                                            Text('${p['text']}')
-                                                          ])),
-                                                  contact(p)
-                                                ]))
-                                          ]));
-                                });
-                          })),
-                  SafeArea(
-                      child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: FilledButton.icon(
-                              onPressed: () {
-                                Navigator.pop(ctx);
-                                compose(postId: id);
-                              },
-                              icon: const Icon(Icons.edit_outlined),
-                              label: const Text('اكتب تعليقك'))))
-                ])));
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _CommentSheet(postId: id, contact: contact, avatar: (p) => avatar(p, radius: 18)),
+    );
   }
 
   @override
@@ -192,7 +108,7 @@ class _CommunityPageState extends State<CommunityPage> {
                                 style: TextStyle(
                                     fontSize: 27,
                                     fontWeight: FontWeight.w700,
-                                    color: burgundy)),
+                                    color: _communityBurgundy)),
                             const Text('مكان يجمعك بالناس اللي شبهك',
                                 style: TextStyle(color: Colors.grey)),
                             const SizedBox(height: 14),
@@ -207,7 +123,7 @@ class _CommunityPageState extends State<CommunityPage> {
                                     children: [
                                       const Row(children: [
                                         CircleAvatar(
-                                            backgroundColor: burgundy,
+                                            backgroundColor: _communityBurgundy,
                                             foregroundColor: Colors.white,
                                             child: Icon(Icons.person_outline)),
                                         SizedBox(width: 12),
@@ -251,8 +167,8 @@ class _CommunityPageState extends State<CommunityPage> {
                                                     style: TextStyle(
                                                         color: category == c
                                                             ? Colors.white
-                                                            : burgundy)),
-                                                selectedColor: burgundy,
+                                                            : _communityBurgundy)),
+                                                selectedColor: _communityBurgundy,
                                                 showCheckmark: false,
                                                 selected: category == c,
                                                 onSelected: (_) => setState(
@@ -301,12 +217,12 @@ class _CommunityPageState extends State<CommunityPage> {
                                     const Text('قنا',
                                         style: TextStyle(color: Colors.grey))
                                   ])),
-                              const Icon(Icons.groups_outlined, color: burgundy)
+                              const Icon(Icons.groups_outlined, color: _communityBurgundy)
                             ]),
                             const SizedBox(height: 12),
                             Text('${p['category']}',
                                 style: const TextStyle(
-                                    color: burgundy,
+                                    color: _communityBurgundy,
                                     fontWeight: FontWeight.bold)),
                             const SizedBox(height: 8),
                             Text('${p['text']}',
@@ -423,4 +339,148 @@ class _ComposeState extends State<_Compose> {
               child: const Text('إرسال للمراجعة')),
         ],
       );
+}
+
+class _CommentSheet extends StatefulWidget {
+  final String postId;
+  final Widget Function(Map) contact, avatar;
+  const _CommentSheet({required this.postId, required this.contact, required this.avatar});
+  @override
+  State<_CommentSheet> createState() => _CommentSheetState();
+}
+
+class _CommentSheetState extends State<_CommentSheet> {
+  static String displayName = '';
+  static String contactPhone = '';
+  final input = TextEditingController();
+  final focus = FocusNode();
+  late final stream = sakanyDb.ref('communityComments/${widget.postId}').limitToLast(100).onValue;
+  final submitted = <Map<String, String>>[];
+  bool sending = false;
+  @override
+  void dispose() {
+    input.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  Future<bool> profile() async {
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _CommentProfile(name: displayName, phone: contactPhone),
+    );
+    if (result == null || !mounted) return false;
+    setState(() {
+      displayName = result['name']!;
+      contactPhone = result['phone']!;
+    });
+    return true;
+  }
+
+  Future<void> send() async {
+    final value = input.text.trim();
+    if (sending || value.isEmpty || value.length > 1000) return;
+    setState(() => sending = true);
+    try {
+      if (displayName.isEmpty && !await profile()) return;
+      if (!mounted) return;
+      final data = <String, String>{
+        'name': displayName,
+        'text': value,
+        if (contactPhone.isNotEmpty) 'contactPhone': contactPhone,
+      };
+      await sakanyDb.ref('pendingCommunityComments/${widget.postId}').push().set({...data, 'createdAt': ServerValue.timestamp});
+      if (!mounted) return;
+      setState(() {
+        submitted.add(data);
+        if (input.text.trim() == value) input.clear();
+      });
+      focus.requestFocus();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال التعليق، حاول مرة أخرى')));
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Widget bubble(Map p, {bool pending = false}) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      widget.avatar(p),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xfff2f3f5), borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('${p['text']}', style: const TextStyle(height: 1.5)),
+        ])),
+        if (pending) const Text('في انتظار المراجعة', style: TextStyle(color: Colors.grey, fontSize: 12)) else widget.contact(p),
+      ])),
+    ]),
+  );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: FractionallySizedBox(heightFactor: .88, child: SafeArea(top: false, child: Column(children: [
+      Row(children: [
+        IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+        const Expanded(child: Text('التعليقات', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+        IconButton(onPressed: sending ? null : () async { await profile(); }, icon: const Icon(Icons.person_outline), tooltip: 'بيانات المشاركة'),
+      ]),
+      const Divider(height: 1),
+      Expanded(child: StreamBuilder<DatabaseEvent>(stream: stream, builder: (_, snapshot) {
+        if (snapshot.hasError) return const Center(child: Text('تعذر تحميل التعليقات'));
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final items = snapshot.data!.snapshot.children.where((e) => e.value is Map).map((e) => e.value as Map).toList();
+        if (items.isEmpty && submitted.isEmpty) return const Center(child: Text('كن أول من يشارك بتعليق'));
+        return ListView.builder(itemCount: items.length + submitted.length, itemBuilder: (_, i) => i < items.length ? bubble(items[i]) : bubble(submitted[i-items.length], pending: true));
+      })),
+      const Divider(height: 1),
+      Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(child: TextField(controller: input, focusNode: focus, minLines: 1, maxLines: 4, maxLength: 1000, decoration: InputDecoration(counterText: '', hintText: 'اكتب تعليقك...', filled: true, fillColor: const Color(0xfff2f3f5), border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
+        IconButton(onPressed: sending ? null : send, icon: sending ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded, color: _communityBurgundy), tooltip: 'إرسال'),
+      ])),
+    ]))),
+  );
+}
+
+class _CommentProfile extends StatefulWidget {
+  final String name, phone;
+  const _CommentProfile({required this.name, required this.phone});
+  @override
+  State<_CommentProfile> createState() => _CommentProfileState();
+}
+
+class _CommentProfileState extends State<_CommentProfile> {
+  late final name = TextEditingController(text: widget.name);
+  late final phone = TextEditingController(text: widget.phone);
+  final form = GlobalKey<FormState>();
+  bool consent = false;
+  @override
+  void dispose() {
+    name.dispose();
+    phone.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('بيانات المشاركة'),
+    content: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Text('اكتب اسمك مرة واحدة خلال جلسة التطبيق. الاسم يظهر للعامة.'),
+      TextFormField(controller: name, maxLength: 80, decoration: const InputDecoration(labelText: 'اسم العرض'), validator: (v) => (v ?? '').trim().isEmpty ? 'اكتب اسمك' : null),
+      TextFormField(controller: phone, maxLength: 11, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'واتساب (اختياري)'), validator: (v) {
+        final p = (v ?? '').trim();
+        if (p.isEmpty) return null;
+        if (!RegExp(r'^01[0125][0-9]{8}$').hasMatch(p)) return 'رقم غير صحيح';
+        return consent ? null : 'وافق على نشر الرقم أو احذفه';
+      }),
+      CheckboxListTile(value: consent, onChanged: (v) => setState(() => consent = v ?? false), title: const Text('أوافق على ظهور رقمي للعامة في التعليقات')),
+    ]))),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+      FilledButton(onPressed: () {
+        if (form.currentState!.validate()) Navigator.pop(context, {'name': name.text.trim(), 'phone': consent ? phone.text.trim() : ''});
+      }, child: const Text('حفظ')),
+    ],
+  );
 }
