@@ -27,7 +27,7 @@ class _HomePageState extends State<HomePage> {
     final results = latest.where((e) => '${e.title} ${e.area} ${e.audience} ${e.type}'.contains(query)).toList();
     return Scaffold(
       appBar: AppBar(toolbarHeight: 72, title: const Row(children: [Icon(Icons.home_work_rounded, size: 32), SizedBox(width: 8), Text('سكني', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w700))]), actions: [const Row(children: [Icon(Icons.location_on_outlined, size: 19), Text('قنا')]), IconButton(icon: const Icon(Icons.notifications_none_rounded), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('الإشعارات')), body: const Center(child: Text('لا توجد إشعارات حاليًا'))))))]),
-      body: SafeArea(child: (tab == 0 || tab == 1) && snapshot.hasError ? const Center(child: Text('تعذر تحميل العقارات. تحقق من إعداد قاعدة البيانات والاتصال.')) : (tab == 0 || tab == 1) && !snapshot.hasData ? const Center(child: CircularProgressIndicator()) : tab == 2 ? const PublisherPage() : tab == 3 ? ListView(children: [const ListTile(title: Text('أنت تتصفح كزائر')), ListTile(leading: const Icon(Icons.favorite_border), title: const Text('المفضلة'), onTap: () => openAll('المفضلة', latest.where((e) => context.read<FavoritesCubit>().state.contains(e.id)).toList()))]) : tab == 1 ? Column(children: [
+      body: SafeArea(child: (tab == 0 || tab == 1) && snapshot.hasError ? const Center(child: Text('تعذر تحميل العقارات. تحقق من إعداد قاعدة البيانات والاتصال.')) : (tab == 0 || tab == 1) && !snapshot.hasData ? const Center(child: CircularProgressIndicator()) : tab == 2 ? const PublisherPage() : tab == 4 ? const AccountPage() : tab == 3 ? BlocBuilder<FavoritesCubit, Set<String>>(builder: (context, saved) => snapshot.hasError ? const Center(child: Text('تعذر تحميل العقارات')) : !snapshot.hasData ? const Center(child: CircularProgressIndicator()) : ListingGrid(items: latest.where((e) => saved.contains(e.id)).toList())) : tab == 1 ? Column(children: [
         Padding(padding: const EdgeInsets.all(16), child: TextFormField(initialValue: query, onChanged: (v) => setState(() => query = v.trim()), decoration: const InputDecoration(hintText: 'ابحث عن سكن', prefixIcon: Icon(Icons.search)))),
         Expanded(child: ListingGrid(items: results)),
       ]) : ListView(physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()), padding: const EdgeInsets.only(bottom: 24), children: [
@@ -47,7 +47,8 @@ class _HomePageState extends State<HomePage> {
         NavigationDestination(icon: Icon(Icons.home_outlined), label: 'الرئيسية'),
         NavigationDestination(icon: Icon(Icons.search), label: 'البحث'),
         NavigationDestination(icon: Icon(Icons.add_circle, color: Colors.white), label: 'أضف عقارك'),
-        NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
+        NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'المفضلة'),
+        NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حسابي'),
       ]),
     );
     });
@@ -152,4 +153,69 @@ class PropertyPhoto extends StatelessWidget {
     if (value.startsWith('https://')) return Image.network(value, fit: BoxFit.cover, cacheWidth: 800, errorBuilder: (_, __, ___) => fallback);
     try { return Image.memory(base64Decode(value), fit: BoxFit.cover, cacheWidth: 800, errorBuilder: (_, __, ___) => fallback); } catch (_) { return fallback; }
   }
+}
+
+class AccountPage extends StatelessWidget {
+  const AccountPage({super.key});
+
+  void openInfo(BuildContext context, String title, IconData icon, String body) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
+        Icon(icon, size: 64, color: burgundy),
+        const SizedBox(height: 20),
+        Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: burgundy)),
+        const SizedBox(height: 16),
+        Text(body, style: const TextStyle(fontSize: 16, height: 1.9)),
+      ])),
+    )));
+  }
+
+  Widget item(BuildContext context, IconData icon, String title, String subtitle, String body) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    leading: Container(width: 46, height: 46, decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: burgundy)),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+    subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
+    trailing: const Icon(Icons.chevron_left, color: Colors.grey),
+    onTap: () => openInfo(context, title, icon, body),
+  );
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+    child: ConstrainedBox(constraints: BoxConstraints(minHeight: (constraints.maxHeight - 36).clamp(0.0, double.infinity).toDouble()), child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('حسابي', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: burgundy, borderRadius: BorderRadius.circular(22)), child: const Row(children: [
+          CircleAvatar(radius: 30, backgroundColor: Colors.white, foregroundColor: burgundy, child: Icon(Icons.person_outline, size: 32)),
+          SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('أهلاً بك في سكني', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+            SizedBox(height: 4),
+            Text('تتصفح التطبيق كزائر', style: TextStyle(color: Colors.white70)),
+          ])),
+        ])),
+        const SizedBox(height: 24),
+        const Text('عن سكني', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        Material(color: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xffe9e3e5))), clipBehavior: Clip.antiAlias, child: Column(children: [
+          item(context, Icons.info_outline, 'عن التطبيق', 'تعرف على سكني وخدماته', 'سكني منصة تساعد الباحثين عن سكن في قنا على تصفح العقارات ومقارنة الأسعار والتواصل مع المعلنين وإرسال طلبات الحجز. يمكن تصفح الإعلانات دون إنشاء حساب. يرجى التحقق من العقار والمعلن قبل دفع أي مبالغ.'),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          item(context, Icons.privacy_tip_outlined, 'سياسة الخصوصية', 'كيف نتعامل مع بياناتك', 'يمكن تصفح العقارات دون تسجيل حساب. عند إرسال إعلان أو طلب حجز، تُحفظ البيانات التي تدخلها مثل الاسم ورقم الهاتف وتفاصيل الطلب في Firebase لمعالجة الطلب وإدارة الخدمة. تظهر تفاصيل العقارات المنشورة للعامة، وقد تظهر بيانات التواصل عند الموافقة على نشرها. عند التواصل عبر واتساب أو الهاتف تخضع المحادثة لخدمة التواصل المستخدمة. هذه السياسة الأولية تحتاج مراجعة قبل الإطلاق العام.'),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          item(context, Icons.visibility_outlined, 'رؤيتنا', 'سكن مناسب بسهولة', 'نسعى إلى تسهيل الوصول إلى السكن المناسب للطلاب والموظفين والمغتربين، وربط الباحثين عن سكن بالملاك والمعلنين بطريقة واضحة وسهلة، بدءًا من قنا والتوسع تدريجيًا.'),
+        ])),
+      ]),
+      const Padding(padding: EdgeInsets.only(top: 36), child: Column(children: [
+        Text('الإصدار 0.1.0', style: TextStyle(color: Colors.grey, fontSize: 12)),
+        SizedBox(height: 12),
+        Text('Developed by', style: TextStyle(color: Colors.grey, fontSize: 12)),
+        Text('Omar Gad Elkareem', textDirection: TextDirection.ltr, style: TextStyle(color: burgundy, fontSize: 17, fontWeight: FontWeight.bold)),
+        Text('Software Engineer', style: TextStyle(color: petrol, fontSize: 13)),
+        SizedBox(height: 8),
+        Icon(Icons.favorite, color: Colors.red, size: 22),
+      ])),
+    ])),
+  ));
 }
