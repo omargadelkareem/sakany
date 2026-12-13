@@ -28,30 +28,35 @@ class _CommunityPageState extends State<CommunityPage> {
               : 'pendingCommunityComments/$postId')
           .push()
           .set({...result, 'createdAt': ServerValue.timestamp});
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('تم الإرسال للمراجعة')));
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('تعذر الإرسال')));
+      }
     }
   }
 
   final feed = sakanyDb.ref('communityPosts').limitToLast(100).onValue;
   Widget contact(Map p) {
     final phone = p['contactPhone']?.toString() ?? '';
-    if (!RegExp(r'^01[0125][0-9]{8}$').hasMatch(phone))
+    if (!RegExp(r'^01[0125][0-9]{8}$').hasMatch(phone)) {
       return const SizedBox.shrink();
+    }
     return TextButton.icon(
         onPressed: () async {
           try {
-            if (await launchUrl(Uri.https('wa.me', '/20${phone.substring(1)}')))
+            if (await launchUrl(Uri.https('wa.me', '/20${phone.substring(1)}'))) {
               return;
+            }
           } catch (_) {}
-          if (mounted)
+          if (mounted) {
             ScaffoldMessenger.of(context)
                 .showSnackBar(const SnackBar(content: Text('تعذر فتح واتساب')));
+          }
         },
         icon: const Icon(Icons.chat_outlined, color: Colors.green, size: 18),
         label: const Text('تواصل', style: TextStyle(color: Colors.green)));
@@ -87,12 +92,14 @@ class _CommunityPageState extends State<CommunityPage> {
                               .limitToLast(100)
                               .onValue,
                           builder: (_, s) {
-                            if (s.hasError)
+                            if (s.hasError) {
                               return const Center(
                                   child: Text('تعذر تحميل التعليقات'));
-                            if (!s.hasData)
+                            }
+                            if (!s.hasData) {
                               return const Center(
                                   child: CircularProgressIndicator());
+                            }
                             final items = s.data!.snapshot.children
                                 .where((x) => x.value is Map)
                                 .toList();
@@ -386,8 +393,9 @@ class _ComposeState extends State<_Compose> {
                         validator: (v) {
                           final p = (v ?? '').trim();
                           if (p.isEmpty) return null;
-                          if (!RegExp(r'^01[0125][0-9]{8}$').hasMatch(p))
+                          if (!RegExp(r'^01[0125][0-9]{8}$').hasMatch(p)) {
                             return 'رقم غير صحيح';
+                          }
                           if (!consent) return 'وافق على نشر الرقم أو احذفه';
                           return null;
                         }),
