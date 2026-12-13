@@ -1,4 +1,3 @@
-import 'community_page.dart' show CommunityPage;
 import 'booking_page.dart' show ContactBooking;
 import 'dart:convert';
 import 'publisher_form.dart' show DraftPage;
@@ -28,7 +27,7 @@ class _HomePageState extends State<HomePage> {
     final results = latest.where((e) => '${e.title} ${e.area} ${e.audience} ${e.type}'.contains(query)).toList();
     return Scaffold(
       appBar: AppBar(toolbarHeight: 72, title: const Row(children: [Icon(Icons.home_work_rounded, size: 32), SizedBox(width: 8), Text('سكني', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w700))]), actions: [const Row(children: [Icon(Icons.location_on_outlined, size: 19), Text('قنا')]), IconButton(icon: const Icon(Icons.notifications_none_rounded), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('الإشعارات')), body: const Center(child: Text('لا توجد إشعارات حاليًا'))))))]),
-      body: SafeArea(child: (tab == 0 || tab == 1) && snapshot.hasError ? const Center(child: Text('تعذر تحميل العقارات. تحقق من إعداد قاعدة البيانات والاتصال.')) : (tab == 0 || tab == 1) && !snapshot.hasData ? const Center(child: CircularProgressIndicator()) : tab == 2 ? const PublisherPage() : tab == 4 ? ListView(children: [const ListTile(title: Text('أنت تتصفح كزائر')), ListTile(leading: const Icon(Icons.favorite_border), title: const Text('المفضلة'), onTap: () => openAll('المفضلة', latest.where((e) => context.read<FavoritesCubit>().state.contains(e.id)).toList()))]) : tab == 3 ? const CommunityPage() : tab == 1 ? Column(children: [
+      body: SafeArea(child: (tab == 0 || tab == 1) && snapshot.hasError ? const Center(child: Text('تعذر تحميل العقارات. تحقق من إعداد قاعدة البيانات والاتصال.')) : (tab == 0 || tab == 1) && !snapshot.hasData ? const Center(child: CircularProgressIndicator()) : tab == 2 ? const PublisherPage() : tab == 3 ? ListView(children: [const ListTile(title: Text('أنت تتصفح كزائر')), ListTile(leading: const Icon(Icons.favorite_border), title: const Text('المفضلة'), onTap: () => openAll('المفضلة', latest.where((e) => context.read<FavoritesCubit>().state.contains(e.id)).toList()))]) : tab == 1 ? Column(children: [
         Padding(padding: const EdgeInsets.all(16), child: TextFormField(initialValue: query, onChanged: (v) => setState(() => query = v.trim()), decoration: const InputDecoration(hintText: 'ابحث عن سكن', prefixIcon: Icon(Icons.search)))),
         Expanded(child: ListingGrid(items: results)),
       ]) : ListView(physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()), padding: const EdgeInsets.only(bottom: 24), children: [
@@ -48,7 +47,6 @@ class _HomePageState extends State<HomePage> {
         NavigationDestination(icon: Icon(Icons.home_outlined), label: 'الرئيسية'),
         NavigationDestination(icon: Icon(Icons.search), label: 'البحث'),
         NavigationDestination(icon: Icon(Icons.add_circle, color: Colors.white), label: 'أضف عقارك'),
-        NavigationDestination(icon: Icon(Icons.groups_outlined), label: 'المجتمع'),
         NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
       ]),
     );
