@@ -1,7 +1,6 @@
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_database/firebase_database.dart';
+import 'dart:convert';
+import 'publisher_form.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../listings/data/listing_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/app_theme.dart';
@@ -89,7 +88,7 @@ class CompactListingCard extends StatelessWidget {
     final saved = context.select((FavoritesCubit cubit) => cubit.state.contains(listing.id));
     return Material(color: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xffe9e3e5))), clipBehavior: Clip.antiAlias, child: InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DetailsPage(listing: listing))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(child: Stack(fit: StackFit.expand, children: [
-        Image.network(listing.imageUrl, fit: BoxFit.cover, cacheWidth: 800, gaplessPlayback: true, frameBuilder: (context, child, frame, synchronous) => synchronous ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 220), child: child), errorBuilder: (_, __, ___) => const ColoredBox(color: soft, child: Center(child: Icon(Icons.bed_outlined, size: 54, color: petrol)))),
+        PropertyPhoto(value: listing.cover),
         PositionedDirectional(top: 8, end: 8, child: Material(color: Colors.white, shape: const CircleBorder(), child: IconButton(visualDensity: VisualDensity.compact, onPressed: () => context.read<FavoritesCubit>().toggle(listing.id), icon: Icon(saved ? Icons.favorite : Icons.favorite_border, color: burgundy)))),
         if (featured) PositionedDirectional(top: 12, start: 10, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: burgundy, borderRadius: BorderRadius.circular(8)), child: const Text('مميز', style: TextStyle(color: Colors.white)))),
       ])),
@@ -108,7 +107,11 @@ class DetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('تفاصيل السكن')), body: ListView(padding: const EdgeInsets.all(16), children: [
     ListingCardPreview(listing: listing),
+    if (listing.photos.length > 1) SizedBox(height: 100, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: listing.photos.length, separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (_, i) => SizedBox(width: 140, child: PropertyPhoto(value: listing.photos[i])))),
     const SizedBox(height: 20),
+    if (listing.role.isNotEmpty) Text('نوع المعلن: '+listing.role),
+    if (listing.description.isNotEmpty) Text(listing.description),
+    if (listing.amenities.isNotEmpty) Text(listing.amenities.join(' • ')),
     const Text('تفاصيل السكن', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
     ListTile(leading: const Icon(Icons.people_outline), title: Text('مناسب لـ ${listing.audience}')),
     ListTile(leading: const Icon(Icons.bed_outlined), title: Text('عدد الأسرة: ${listing.beds}')),
@@ -122,7 +125,7 @@ class ListingCardPreview extends StatelessWidget {
   const ListingCardPreview({super.key, required this.listing});
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Container(height: 220, width: double.infinity, decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(20)), clipBehavior: Clip.antiAlias, child: Image.network(listing.imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.apartment, size: 90, color: petrol))),
+    Container(height: 220, width: double.infinity, decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(20)), clipBehavior: Clip.antiAlias, child: PropertyPhoto(value: listing.cover)),
     const SizedBox(height: 16),
     Text(listing.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
     Text(listing.area),
@@ -141,69 +144,15 @@ class PublisherPage extends StatelessWidget {
     FilledButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DraftPage())), child: const Text('إضافة إعلان جديد')),
   ]);
 }
-class DraftPage extends StatefulWidget {
-  const DraftPage({super.key});
+
+class PropertyPhoto extends StatelessWidget {
+  final String value;
+  const PropertyPhoto({super.key, required this.value});
   @override
-  State<DraftPage> createState() => _DraftPageState();
-}
-class _DraftPageState extends State<DraftPage> {
-  final form = GlobalKey<FormState>();
-  String role = 'مالك';
-  XFile? front, back;
-  final values = <String, String>{};
-  String audience = 'طلاب', type = 'غرفة مشتركة';
-  bool sending = false;
-  Future<void> submit() async {
-    if (sending || !form.currentState!.validate()) return;
-    form.currentState!.save();
-    setState(() => sending = true);
-    try {
-      final db = FirebaseDatabase.instanceFor(app: Firebase.app(), databaseURL: 'https://sakany-2341e-default-rtdb.firebaseio.com/');
-      await db.ref('pendingProperties').push().set({
-        'title': values['عنوان الإعلان'], 'area': values['المنطقة'],
-        'price': int.parse(values['السعر الشهري']!), 'beds': int.parse(values['عدد الأسرة']!),
-        'audience': audience, 'type': type, 'publisherName': values['الاسم بالكامل'],
-        'phone': values['رقم الهاتف'], 'role': role, 'status': 'pending',
-        'createdAt': ServerValue.timestamp,
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال الإعلان للمراجعة. الهوية لم تُرفع بعد.')));
-      Navigator.pop(context);
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر إرسال الإعلان. تحقق من الاتصال وقواعد قاعدة البيانات.')));
-    } finally { if (mounted) setState(() => sending = false); }
+  Widget build(BuildContext context) {
+    const fallback = ColoredBox(color: soft, child: Center(child: Icon(Icons.bed_outlined, size: 54, color: petrol)));
+    if (value.isEmpty) return fallback;
+    if (value.startsWith('https://')) return Image.network(value, fit: BoxFit.cover, cacheWidth: 800, errorBuilder: (_, __, ___) => fallback);
+    try { return Image.memory(base64Decode(value), fit: BoxFit.cover, cacheWidth: 800, errorBuilder: (_, __, ___) => fallback); } catch (_) { return fallback; }
   }
-  Future<void> pick(bool isFront) async {
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
-    if (!mounted || file == null) return;
-    setState(() { if (isFront) { front = file; } else { back = file; } });
-  }
-  @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('طلب إضافة إعلان')), body: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
-    DropdownButtonFormField<String>(value: role, items: ['مالك','سمسار'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(), onChanged: (v) => setState(() => role = v ?? 'مالك'), decoration: const InputDecoration(labelText: 'نوع المعلن')),
-    for (final label in ['الاسم بالكامل','رقم الهاتف','عنوان الإعلان','المنطقة','السعر الشهري','عدد الأسرة'])
-      Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: TextFormField(
-          decoration: InputDecoration(labelText: label),
-          onSaved: (v) => values[label] = v!.trim(),
-          keyboardType: (label == 'السعر الشهري' || label == 'عدد الأسرة') ? TextInputType.number : label == 'رقم الهاتف' ? TextInputType.phone : TextInputType.text,
-          validator: (value) {
-            final v = value?.trim() ?? '';
-            if (v.isEmpty) return 'هذا الحقل مطلوب';
-            if (label == 'رقم الهاتف' && !RegExp(r'^01[0125][0-9]{8}$').hasMatch(v)) return 'أدخل رقم هاتف صحيح';
-            if ((label == 'السعر الشهري' || label == 'عدد الأسرة') && (int.tryParse(v) ?? 0) <= 0) return 'أدخل رقمًا صحيحًا';
-            return null;
-          },
-        ),
-      ),
-    const SizedBox(height: 20),
-    DropdownButtonFormField<String>(value: audience, decoration: const InputDecoration(labelText: 'الفئة'), items: ['طلاب','طالبات','موظفين','موظفات'].map((e) => DropdownMenuItem(value:e, child:Text(e))).toList(), onChanged: (v) => setState(() => audience = v!)),
-    const SizedBox(height: 12),
-    DropdownButtonFormField<String>(value: type, decoration: const InputDecoration(labelText: 'نوع السكن'), items: ['غرفة مشتركة','غرفة خاصة','شقة كاملة','استوديو'].map((e) => DropdownMenuItem(value:e, child:Text(e))).toList(), onChanged: (v) => setState(() => type = v!)),
-    const Text('سيتم إرسال بيانات الإعلان ورقم التواصل للمراجعة. صور الهوية لا تُرسل في هذه النسخة.'),
-    OutlinedButton.icon(onPressed: () => pick(true), icon: const Icon(Icons.badge_outlined), label: Text(front == null ? 'اختيار وجه البطاقة' : 'تم اختيار وجه البطاقة')),
-    OutlinedButton.icon(onPressed: () => pick(false), icon: const Icon(Icons.badge_outlined), label: Text(back == null ? 'اختيار ظهر البطاقة' : 'تم اختيار ظهر البطاقة')),
-    FilledButton(onPressed: sending ? null : submit, child: Text(sending ? 'جاري الإرسال...' : 'إرسال الإعلان للمراجعة')),
-  ])));
 }

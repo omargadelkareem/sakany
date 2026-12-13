@@ -9,7 +9,7 @@
     "pendingProperties": {
       "$id": {
         ".write": "!data.exists() && newData.exists()",
-        ".validate": "newData.hasChildren(['title','area','price','beds','audience','type','publisherName','phone','role','status','createdAt'])",
+        ".validate": "newData.hasChildren(['title','area','price','beds','audience','type','publisherName','phone','role','status','createdAt','address','description','governorate','rooms','deposit','commission','photos','identityStatus'])",
         "title": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
         },
@@ -45,6 +45,41 @@
         },
         "$other": {
           ".validate": false
+        },
+        "address": {
+          ".validate": "newData.isString() && newData.val().length <= 150"
+        },
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "office": {
+          ".validate": "newData.isString() && newData.val().length <= 150"
+        },
+        "rooms": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+        },
+        "deposit": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+        },
+        "commission": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+        },
+        "governorate": {
+          ".validate": "newData.val() == 'قنا'"
+        },
+        "identityStatus": {
+          ".validate": "newData.val() == 'unverified'"
+        },
+        "photos": {
+          ".validate": "newData.hasChildren(['0','1','2'])",
+          "$index": {
+            ".validate": "$index.matches(/^[0-5]$/) && newData.isString() && newData.val().length <= 240000 && newData.val().matches(/^[A-Za-z0-9+\\/=]+$/)"
+          }
+        },
+        "amenities": {
+          "$index": {
+            ".validate": "$index.matches(/^[0-7]$/) && newData.isString() && newData.val().length <= 30"
+          }
         }
       }
     }
