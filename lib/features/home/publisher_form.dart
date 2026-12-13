@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -57,11 +58,13 @@ class _DraftPageState extends State<DraftPage> {
     if (!consent) { message('وافق على إرسال البيانات للمراجعة'); return; }
     setState(() => busy = true);
     try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null || !user.emailVerified) { message('سجل الدخول وأكد بريدك الإلكتروني أولاً'); return; }
       final db = FirebaseDatabase.instanceFor(app: Firebase.app(), databaseURL: 'https://sakany-2341e-default-rtdb.firebaseio.com/');
       final user = FirebaseAuth.instance.currentUser;
       if (user == null || !user.emailVerified) { message('سجل الدخول بحساب معلن مؤكد أولاً'); return; }
       await db.ref('pendingProperties').push().set({
-        'ownerUid': user.uid, 'title': val('title'), 'area': val('area'), 'address': val('address'), 'description': val('description'),
+        'ownerUid': user.uid, 'ownerUid': user.uid, 'title': val('title'), 'area': val('area'), 'address': val('address'), 'description': val('description'),
         'governorate': 'قنا', 'publisherName': val('name'), 'phone': val('phone'), 'role': role,
         if (role == 'سمسار' && val('office').isNotEmpty) 'office': val('office'),
         'audience': audience, 'type': type, 'rooms': int.parse(val('rooms')), 'beds': int.parse(val('beds')),

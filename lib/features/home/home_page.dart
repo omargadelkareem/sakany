@@ -1,3 +1,4 @@
+import 'advertiser_page.dart';
 import 'publisher_account.dart';
 import 'booking_page.dart' show ContactBooking;
 import 'dart:convert';
@@ -198,6 +199,8 @@ class AccountPage extends StatelessWidget {
         ])),
         const SizedBox(height: 24),
         FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PublisherAccountPage())), icon: const Icon(Icons.business_center_outlined), label: const Text('حساب المعلن وإدارة العقارات')),
+        const SizedBox(height: 24),
+        FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdvertiserPage())), icon: const Icon(Icons.business_center_outlined), label: const Text('حساب المعلن وإعلاناتي')),
         const SizedBox(height: 24),
         const Text('عن سكني', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
