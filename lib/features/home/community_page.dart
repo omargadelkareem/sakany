@@ -24,13 +24,13 @@ class _CommunityPageState extends State<CommunityPage> {
     try {
       await sakanyDb
           .ref(postId == null
-              ? 'pendingCommunityPosts'
-              : 'pendingCommunityComments/$postId')
+              ? 'communityPosts'
+              : 'communityComments/$postId')
           .push()
-          .set({...result, 'createdAt': ServerValue.timestamp});
+          .set({...result, if (result.containsKey('budget')) 'budget': int.parse(result['budget']!), 'createdAt': ServerValue.timestamp});
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('تم الإرسال للمراجعة')));
+            .showSnackBar(const SnackBar(content: Text('تم النشر بنجاح')));
       }
     } catch (_) {
       if (mounted) {
@@ -228,6 +228,16 @@ class _CommunityPageState extends State<CommunityPage> {
                             Text('${p['text']}',
                                 style:
                                     const TextStyle(fontSize: 16, height: 1.6)),
+                            if (p['budget'] is num) ...[
+                              const SizedBox(height: 12),
+                              Wrap(spacing: 8, runSpacing: 6, children: [
+                                Chip(label: Text('${p['area']}')),
+                                Chip(label: Text('${p['budget']} جنيه / شهر')),
+                                Chip(label: Text('${p['audience']}')),
+                                Chip(label: Text('${p['type']}')),
+                              ]),
+                              OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _MatchingHomes(request: p))), icon: const Icon(Icons.search), label: const Text('العقارات المناسبة')),
+                            ],
                             const Divider(height: 24),
                             Row(children: [
                               TextButton.icon(
@@ -255,6 +265,9 @@ class _ComposeState extends State<_Compose> {
   final name = TextEditingController();
   final text = TextEditingController();
   final phone = TextEditingController();
+  final area = TextEditingController();
+  final budget = TextEditingController();
+  String audience = 'طلاب', type = 'غرفة خاصة';
   final form = GlobalKey<FormState>();
   bool consent = false;
   late String category = widget.categories.first;
@@ -263,6 +276,8 @@ class _ComposeState extends State<_Compose> {
     name.dispose();
     text.dispose();
     phone.dispose();
+    area.dispose();
+    budget.dispose();
     super.dispose();
   }
 
@@ -275,7 +290,7 @@ class _ComposeState extends State<_Compose> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('الاسم والمحتوى سيظهران للعامة بعد المراجعة.'),
+                    const Text('الاسم والمحتوى سيظهران للعامة مباشرة.'),
                     TextFormField(
                         controller: name,
                         maxLength: 80,
@@ -293,6 +308,12 @@ class _ComposeState extends State<_Compose> {
                           onChanged: (v) {
                             if (v != null) setState(() => category = v);
                           }),
+                    if (!widget.comment && category != 'استفسارات') ...[
+                      TextFormField(controller: area, maxLength: 100, decoration: const InputDecoration(labelText: 'المنطقة المطلوبة'), validator: (v) => (v ?? '').trim().isEmpty ? 'حدد المنطقة' : null),
+                      TextFormField(controller: budget, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'أقصى ميزانية شهرية بالجنيه'), validator: (v) { final n = int.tryParse(v ?? ''); return n == null || n <= 0 || n > 1000000 ? 'حدد ميزانية صحيحة' : null; }),
+                      DropdownButton<String>(value: audience, items: ['طلاب','طالبات','موظفين','موظفات'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) { if (v != null) setState(() => audience = v); }),
+                      DropdownButton<String>(value: type, items: ['غرفة خاصة','غرفة مشتركة','شقة كاملة','استوديو'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) { if (v != null) setState(() => type = v); }),
+                    ],
                     TextFormField(
                         controller: text,
                         maxLength: 1000,
@@ -332,11 +353,12 @@ class _ComposeState extends State<_Compose> {
                   'name': name.text.trim(),
                   'text': text.text.trim(),
                   if (!widget.comment) 'category': category,
+                  if (!widget.comment && category != 'استفسارات') ...{'area': area.text.trim(), 'budget': budget.text.trim(), 'audience': audience, 'type': type},
                   if (consent && phone.text.trim().isNotEmpty)
                     'contactPhone': phone.text.trim(),
                 });
               },
-              child: const Text('إرسال للمراجعة')),
+              child: const Text('نشر')),
         ],
       );
 }
@@ -355,7 +377,6 @@ class _CommentSheetState extends State<_CommentSheet> {
   final input = TextEditingController();
   final focus = FocusNode();
   late final stream = sakanyDb.ref('communityComments/${widget.postId}').limitToLast(100).onValue;
-  final submitted = <Map<String, String>>[];
   bool sending = false;
   @override
   void dispose() {
@@ -389,10 +410,9 @@ class _CommentSheetState extends State<_CommentSheet> {
         'text': value,
         if (contactPhone.isNotEmpty) 'contactPhone': contactPhone,
       };
-      await sakanyDb.ref('pendingCommunityComments/${widget.postId}').push().set({...data, 'createdAt': ServerValue.timestamp});
+      await sakanyDb.ref('communityComments/${widget.postId}').push().set({...data, 'createdAt': ServerValue.timestamp});
       if (!mounted) return;
       setState(() {
-        submitted.add(data);
         if (input.text.trim() == value) input.clear();
       });
       focus.requestFocus();
@@ -432,8 +452,8 @@ class _CommentSheetState extends State<_CommentSheet> {
         if (snapshot.hasError) return const Center(child: Text('تعذر تحميل التعليقات'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final items = snapshot.data!.snapshot.children.where((e) => e.value is Map).map((e) => e.value as Map).toList();
-        if (items.isEmpty && submitted.isEmpty) return const Center(child: Text('كن أول من يشارك بتعليق'));
-        return ListView.builder(itemCount: items.length + submitted.length, itemBuilder: (_, i) => i < items.length ? bubble(items[i]) : bubble(submitted[i-items.length], pending: true));
+        if (items.isEmpty) return const Center(child: Text('كن أول من يشارك بتعليق'));
+        return ListView.builder(itemCount: items.length, itemBuilder: (_, i) => bubble(items[i]));
       })),
       const Divider(height: 1),
       Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -482,5 +502,30 @@ class _CommentProfileState extends State<_CommentProfile> {
         if (form.currentState!.validate()) Navigator.pop(context, {'name': name.text.trim(), 'phone': consent ? phone.text.trim() : ''});
       }, child: const Text('حفظ')),
     ],
+  );
+}
+
+class _MatchingHomes extends StatelessWidget {
+  final Map request;
+  const _MatchingHomes({required this.request});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('العقارات المناسبة')),
+    body: StreamBuilder<DatabaseEvent>(
+      stream: sakanyDb.ref('publicProperties').onValue,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return const Center(child: Text('تعذر تحميل العقارات'));
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final matches = snapshot.data!.snapshot.children.where((e) {
+          final p = e.value;
+          return p is Map && p['price'] is num && request['budget'] is num && p['price'] <= request['budget'] && p['audience'] == request['audience'] && p['type'] == request['type'] && (p['area']?.toString() ?? '').contains(request['area']?.toString() ?? '');
+        }).toList();
+        if (matches.isEmpty) return const Center(child: Text('لا توجد عقارات مطابقة حاليا'));
+        return ListView.builder(itemCount: matches.length, itemBuilder: (_, i) {
+          final p = matches[i].value as Map;
+          return Card(child: ListTile(title: Text('${p['title']}'), subtitle: Text('${p['area']} · ${p['price']} جنيه / شهر'), trailing: const Icon(Icons.home_outlined)));
+        });
+      },
+    ),
   );
 }
